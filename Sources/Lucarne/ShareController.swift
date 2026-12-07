@@ -3,7 +3,7 @@ import CoreMedia
 import CoreVideo
 import IOSurface
 import QuartzCore
-import ScreenCaptureKit
+@preconcurrency import ScreenCaptureKit
 
 /// Autorisation « Enregistrement de l'écran »
 enum ScreenPermission {
@@ -21,7 +21,9 @@ enum ScreenPermission {
 }
 
 /// Capture en continu une zone d'un écran (ScreenCaptureKit), sans les fenêtres de Lucarne.
-final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate {
+/// `@unchecked Sendable` : l'état (stream, generation, callbacks) n'est lu et modifié
+/// que sur la file principale ; la file de capture ne fait que transmettre les images.
+final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     var onFrame: ((IOSurface) -> Void)?
     /// Échec au démarrage
     var onError: ((Error) -> Void)?

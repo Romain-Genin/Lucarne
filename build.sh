@@ -54,6 +54,8 @@ fi
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+# Les fichiers téléchargés (zip, AirDrop…) portent des attributs étendus que codesign refuse
+xattr -cr "$APP"
 codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
 echo "✓ $APP"
 
