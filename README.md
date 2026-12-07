@@ -105,8 +105,8 @@ L'icône est générée par `Tools/make_icon.py` (Python + Pillow).
 
 Le workflow `.github/workflows/release.yml` compile l'app sur un Mac de GitHub et joint le DMG à une release :
 
-- `git tag v1.1 && git push origin v1.1` publie la release v1.1 (pense à mettre à jour `CFBundleShortVersionString` dans `Resources/Info.plist`) ;
-- Actions → Release → *Run workflow* compile et joint le DMG au run, sans rien publier.
+- `git tag v1.1.0 && git push origin v1.1.0` publie la release v1.1.0 (pense à mettre à jour `CFBundleShortVersionString` dans `Resources/Info.plist`) ;
+- Actions → Release → *Run workflow* compile et joint le DMG au run ; en cochant **Publier**, la release est créée (version lue dans `Resources/Info.plist`), sans ligne de commande.
 
 Chaque release contient aussi `Lucarne.dmg`, toujours accessible à la même adresse : `https://github.com/Romain-Genin/Lucarne/releases/latest/download/Lucarne.dmg`.
 
