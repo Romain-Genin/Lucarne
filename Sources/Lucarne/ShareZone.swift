@@ -22,6 +22,34 @@ enum ZonePreset: String, CaseIterable, Identifiable {
     }
 }
 
+/// Touches à maintenir pour déplacer / redimensionner la zone à la souris
+enum HandleModifier: String, CaseIterable, Identifiable {
+    case optionCommand, controlOption, controlCommand, controlOptionCommand
+
+    var id: String { rawValue }
+
+    var flags: NSEvent.ModifierFlags {
+        switch self {
+        case .optionCommand: return [.option, .command]
+        case .controlOption: return [.control, .option]
+        case .controlCommand: return [.control, .command]
+        case .controlOptionCommand: return [.control, .option, .command]
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .optionCommand: return "⌥⌘"
+        case .controlOption: return "⌃⌥"
+        case .controlCommand: return "⌃⌘"
+        case .controlOptionCommand: return "⌃⌥⌘"
+        }
+    }
+
+    /// Touches séparées, pour l'affichage en « touches de clavier »
+    var parts: [String] { label.map { String($0) } }
+}
+
 /// Zone de l'écran diffusée pendant un partage (Google Meet, Zoom…).
 final class ShareZone: ObservableObject {
     static let shared = ShareZone()
@@ -51,6 +79,19 @@ final class ShareZone: ObservableObject {
             notify()
         }
     }
+    /// Déplacement / redimensionnement à la souris avec les touches de modification
+    @Published var handleEnabled: Bool {
+        didSet { defaults.set(handleEnabled, forKey: "zoneHandleEnabled") }
+    }
+    @Published var handleModifier: HandleModifier {
+        didSet { defaults.set(handleModifier.rawValue, forKey: "zoneHandleModifier") }
+    }
+    /// Vrai tant que les poignées sont affichées (le cadre rouge est alors masqué)
+    @Published var isAdjusting = false {
+        didSet {
+            if isAdjusting != oldValue { notify() }
+        }
+    }
     /// Cadre de la zone, en coordonnées Cocoa globales
     @Published private(set) var rect: CGRect = .zero
 
@@ -58,6 +99,9 @@ final class ShareZone: ObservableObject {
         let d = UserDefaults.standard
         _showBorder = Published(wrappedValue: d.object(forKey: "zoneShowBorder") as? Bool ?? true)
         _showCursor = Published(wrappedValue: d.object(forKey: "zoneShowCursor") as? Bool ?? true)
+        _handleEnabled = Published(wrappedValue: d.object(forKey: "zoneHandleEnabled") as? Bool ?? true)
+        _handleModifier = Published(wrappedValue: HandleModifier(rawValue: d.string(forKey: "zoneHandleModifier") ?? "")
+                                        ?? .optionCommand)
         rect = resolveSavedRect()
     }
 
@@ -70,9 +114,10 @@ final class ShareZone: ObservableObject {
         rect.isEmpty ? ShareZone.defaultScreen : ScreenMath.screen(forAX: ScreenMath.toAX(rect))
     }
 
-    func setRect(_ newRect: CGRect) {
+    /// `persist: false` pendant un glissement (mise à jour en direct sans écrire les préférences)
+    func setRect(_ newRect: CGRect, persist: Bool = true) {
         rect = newRect.integral
-        save()
+        if persist { save() }
         notify()
     }
 

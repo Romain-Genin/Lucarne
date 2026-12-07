@@ -54,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private var statusItem: NSStatusItem!
     private let settingsWindow = SettingsWindowController()
+    private let zoneHandles = ZoneHandleController()
 
     // MARK: Cycle de vie
 
@@ -77,6 +78,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NotificationCenter.default.addObserver(self, selector: #selector(sharingChanged),
                                                name: ShareZone.sharingDidChange, object: nil)
         _ = ShareController.shared // suit les changements d'écrans dès le lancement
+        zoneHandles.start()
 
         if !UserDefaults.standard.bool(forKey: "didLaunchBefore") {
             UserDefaults.standard.set(true, forKey: "didLaunchBefore")
@@ -142,6 +144,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(ClosureMenuItem("Ajuster la zone…", image: Icons.symbol("crop")) {
             ShareController.shared.editZone()
         })
+        if zone.handleEnabled {
+            let tip = NSMenuItem(title: "Astuce : maintenez \(zone.handleModifier.label) pour déplacer la zone à la souris",
+                                 action: nil, keyEquivalent: "")
+            tip.isEnabled = false
+            menu.addItem(tip)
+        }
         let presets = NSMenuItem(title: "Position de la zone", action: nil, keyEquivalent: "")
         presets.image = Icons.symbol("rectangle.center.inset.filled")
         let presetsMenu = NSMenu()

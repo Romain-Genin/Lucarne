@@ -107,6 +107,32 @@ struct SettingsView: View {
                 Text("Zone partagée")
             }
 
+            // Déplacer / redimensionner à la souris
+            Section {
+                Toggle("Activer", isOn: $zone.handleEnabled)
+                Picker("Touches", selection: $zone.handleModifier) {
+                    ForEach(HandleModifier.allCases) { modifier in
+                        Text(modifier.label).tag(modifier)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(!zone.handleEnabled)
+                HStack(spacing: 10) {
+                    KeyCaps(keys: zone.handleModifier.parts)
+                    Text("Maintenez ces touches : la zone apparaît. Glissez-la pour la déplacer, tirez un bord ou un coin pour la redimensionner (⇧ pour une forme libre).")
+                        .font(.callout)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .opacity(zone.handleEnabled ? 1 : 0.45)
+            } header: {
+                Text("Ajuster la zone à la souris")
+            } footer: {
+                Text("Fonctionne aussi pendant un partage : les participants voient la zone suivre en direct.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
+
             // Options
             Section {
                 Toggle("Afficher le cadre rouge autour de la zone", isOn: $zone.showBorder)
@@ -173,7 +199,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 700)
+        .frame(width: 560, height: 760)
         .onReceive(timer) { _ in
             screenGranted = ScreenPermission.isGranted
             axGranted = AXPermission.isTrusted

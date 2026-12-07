@@ -44,11 +44,13 @@ L'app est signée « ad hoc » : chaque recompilation change sa signature, donc 
 | Démarrer / arrêter le partage de la zone | `⌃⌥S` ou menu de Lucarne |
 | Présenter dans Meet | Présenter maintenant → **Une fenêtre** → « Lucarne – Zone partagée » |
 | Mettre une fenêtre dans la zone | la glisser, ou `⌃⌥P` pour la caler exactement sur la zone |
+| Déplacer ou redimensionner la zone | maintenir `⌥⌘` et glisser la zone, ses bords ou ses coins |
 
 Pendant le partage, l'icône de Lucarne devient rouge.
 
 ## Régler la zone
 
+- **À la souris, n'importe quand** : maintiens `⌥⌘`, la zone apparaît avec des poignées. Glisse-la pour la déplacer, tire un bord ou un coin pour la redimensionner (16:9 conservé, `⇧` pour une forme libre). Relâche les touches pour terminer. Les touches se changent dans les réglages.
 - **Menu → Position de la zone** : centre, gauche ou droite (16:9 sur toute la hauteur).
 - **Menu → Ajuster la zone…** : un éditeur plein écran s'ouvre.
   - Cliquer-glisser hors de la zone pour en dessiner une nouvelle (16:9 imposé, `⇧` pour une forme libre).
@@ -67,6 +69,7 @@ Sources/Lucarne/
 ├── ShareZone.swift        la zone : position, préréglages 16:9, sauvegarde
 ├── ShareController.swift  capture ScreenCaptureKit, fenêtre miroir, cadre rouge
 ├── ZoneEditor.swift       éditeur plein écran de la zone
+├── ZoneHandles.swift      poignées de la zone (touches maintenues + souris)
 ├── SettingsView.swift     fenêtre « Réglages et aide » (SwiftUI)
 ├── Overlay.swift          fenêtres de superposition, barre d'aide, boîtes de dialogue
 ├── Accessibility.swift    déplacement de la fenêtre active (⌃⌥P)

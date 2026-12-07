@@ -294,7 +294,7 @@ final class ShareController: NSObject {
 
         ringWindow?.setFrame(zone.rect.insetBy(dx: -4, dy: -4), display: true)
         ringWindow?.contentView?.needsDisplay = true
-        if zone.showBorder {
+        if zone.showBorder && !zone.isAdjusting {
             ringWindow?.orderFrontRegardless()
         } else {
             ringWindow?.orderOut(nil)
@@ -302,9 +302,28 @@ final class ShareController: NSObject {
     }
 
     @objc private func zoneChanged() {
+        guard isSharing else { return }
+        layoutWindows()
+        scheduleStreamUpdate()
+    }
+
+    /// Pendant un glissement, la zone change à chaque mouvement de souris :
+    /// on regroupe les mises à jour de la capture (20 par seconde au plus).
+    private var streamUpdatePending = false
+
+    private func scheduleStreamUpdate() {
+        guard !streamUpdatePending else { return }
+        streamUpdatePending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            guard let self = self else { return }
+            self.streamUpdatePending = false
+            self.applyStreamConfiguration()
+        }
+    }
+
+    private func applyStreamConfiguration() {
         let zone = ShareZone.shared
         guard isSharing, let screen = zone.screen else { return }
-        layoutWindows()
         let source = ShareController.sourceRect(zone.rect, on: screen)
         let size = ShareController.outputSize(zone.rect, on: screen)
         if screen.displayID != currentDisplayID {
