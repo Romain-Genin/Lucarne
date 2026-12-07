@@ -4,6 +4,7 @@
 #   ./build.sh               → build/Lucarne.app pour l'architecture du Mac
 #   ./build.sh --universal   → binaire Apple Silicon + Intel
 #   ./build.sh --install     → copie dans /Applications et lance l'app
+#   ./build.sh --dmg         → crée aussi build/Lucarne-version.dmg (glisser-déposer dans Applications)
 #
 # Seuls les « Command Line Tools » sont nécessaires : xcode-select --install
 set -euo pipefail
@@ -15,11 +16,13 @@ BUILD_DIR="build"
 APP="$BUILD_DIR/$APP_NAME.app"
 UNIVERSAL=0
 INSTALL=0
+DMG=0
 
 for arg in "$@"; do
   case "$arg" in
     --universal) UNIVERSAL=1 ;;
     --install) INSTALL=1 ;;
+    --dmg) DMG=1 ;;
     *) echo "Option inconnue : $arg" >&2; exit 1 ;;
   esac
 done
@@ -58,6 +61,10 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 xattr -cr "$APP"
 codesign --force --sign - --identifier "$BUNDLE_ID" "$APP"
 echo "✓ $APP"
+
+if [[ $DMG == 1 ]]; then
+  ./Scripts/make-dmg.sh
+fi
 
 if [[ $INSTALL == 1 ]]; then
   pkill -x "$APP_NAME" 2>/dev/null || true
