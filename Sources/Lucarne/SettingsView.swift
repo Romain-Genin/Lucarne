@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import Combine
 import ServiceManagement
 import SwiftUI
@@ -377,6 +378,7 @@ struct ShortcutRow: View {
 
 struct SharePane: View {
     @ObservedObject private var zone = ShareZone.shared
+    @ObservedObject private var shortcuts = ShortcutStore.shared
     @State private var screenGranted = ScreenPermission.isGranted
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -433,10 +435,10 @@ struct SharePane: View {
             }
 
             Section {
-                StepRow(number: 1, text: "Démarrez le partage de la zone", keys: AppDelegate.toggleCombo.parts)
+                StepRow(number: 1, text: "Démarrez le partage de la zone", keys: shortcuts.combo(for: .toggleShare)?.parts)
                 StepRow(number: 2, text: "Dans Meet : Présenter → Une fenêtre → « \(ShareController.windowTitle) »", keys: nil)
                 StepRow(number: 3, text: "Glissez dans la zone ce que vous voulez montrer, ou placez-y la fenêtre active",
-                        keys: AppDelegate.placeCombo.parts)
+                        keys: shortcuts.combo(for: .placeWindow)?.parts)
             } header: {
                 Text("Avec Google Meet")
             } footer: {
@@ -548,6 +550,8 @@ struct PresetCard: View {
 
 struct MousePane: View {
     @ObservedObject private var zone = ShareZone.shared
+    @State private var siblingHeld = Sibling.heldModifier
+    private let timer = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
@@ -555,11 +559,22 @@ struct MousePane: View {
                 Toggle("Déplacer et redimensionner la zone avec les touches de modification", isOn: $zone.handleEnabled)
                 Picker("Touches", selection: $zone.handleModifier) {
                     ForEach(HandleModifier.allCases) { modifier in
-                        Text(modifier.label).tag(modifier)
+                        Text(modifier.rawValue == siblingHeld ? "\(modifier.label) (\(Sibling.name))" : modifier.label)
+                            .tag(modifier)
                     }
                 }
                 .pickerStyle(.segmented)
                 .disabled(!zone.handleEnabled)
+                if zone.handleEnabled, let held = siblingHeld, held == zone.handleModifier.rawValue {
+                    let alternative = HandleModifier.allCases.first { $0.rawValue != held } ?? .optionCommand
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+                        Text("\(Sibling.name) utilise aussi \(zone.handleModifier.label) pour déplacer les fenêtres.")
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer()
+                        Button("Utiliser \(alternative.label)") { zone.handleModifier = alternative }
+                    }
+                }
             }
 
             Section {
@@ -588,6 +603,7 @@ struct MousePane: View {
             }
         }
         .formStyle(.grouped)
+        .onReceive(timer) { _ in siblingHeld = Sibling.heldModifier }
     }
 }
 
@@ -595,18 +611,39 @@ struct MousePane: View {
 
 struct ShortcutsPane: View {
     @ObservedObject private var zone = ShareZone.shared
+    @ObservedObject private var shortcuts = ShortcutStore.shared
 
     var body: some View {
         Form {
             Section {
-                ShortcutRow(symbol: "record.circle", title: "Démarrer / arrêter le partage",
-                            keys: AppDelegate.toggleCombo.parts)
-                ShortcutRow(symbol: "arrow.down.right.and.arrow.up.left", title: "Placer la fenêtre active dans la zone",
-                            keys: AppDelegate.placeCombo.parts)
+                ForEach(LucarneAction.allCases, id: \.self) { action in
+                    HStack(spacing: 10) {
+                        Image(systemName: action.symbol)
+                            .foregroundColor(.accentColor)
+                            .frame(width: 22)
+                        Text(action.title)
+                        if shortcuts.unavailable.contains(action.rawValue) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundColor(.orange)
+                                .help("Raccourci déjà utilisé par une autre app : choisissez-en un autre.")
+                        }
+                        Spacer()
+                        KeyComboRecorder(action: action)
+                    }
+                }
                 ShortcutRow(symbol: "hand.draw", title: "Déplacer / redimensionner la zone",
                             keys: zone.handleModifier.parts + ["glisser"])
             } header: {
                 Text("Partout")
+            } footer: {
+                HStack {
+                    Text("Cliquez sur un raccourci pour le changer. Ceux de \(Sibling.name) sont refusés pour éviter les conflits.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button("Rétablir") { shortcuts.reset() }
+                        .controlSize(.small)
+                }
             }
 
             Section {
@@ -700,6 +737,105 @@ struct GeneralPane: View {
         .onReceive(timer) { _ in
             screenGranted = ScreenPermission.isGranted
             axGranted = AXPermission.isTrusted
+        }
+    }
+}
+
+/// Bouton qui enregistre la prochaine combinaison de touches.
+struct KeyComboRecorder: View {
+    let action: LucarneAction
+    @ObservedObject private var store = ShortcutStore.shared
+    @State private var recording = false
+    @State private var monitor: Any?
+    @State private var warning: String?
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button {
+                if recording { stop() } else { start() }
+            } label: {
+                Group {
+                    if let warning = warning {
+                        Text(warning)
+                            .font(.callout)
+                            .foregroundColor(.orange)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                    } else if recording {
+                        Text("Tapez le raccourci…")
+                            .font(.callout)
+                            .foregroundColor(.accentColor)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                    } else if let combo = store.combo(for: action) {
+                        KeyCaps(keys: combo.parts)
+                    } else {
+                        Text("Aucun")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                    }
+                }
+                .frame(minWidth: 130, alignment: .trailing)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .overlay {
+                if recording {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .stroke(Color.accentColor, lineWidth: 1.5)
+                }
+            }
+            .help("Cliquez puis tapez une combinaison (Échap pour annuler)")
+
+            Button {
+                store.setCombo(nil, for: action)
+            } label: {
+                Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .opacity(store.combo(for: action) == nil ? 0 : 1)
+            .disabled(store.combo(for: action) == nil)
+            .help("Retirer le raccourci")
+        }
+        .onDisappear { stop() }
+    }
+
+    private func start() {
+        // Sinon les raccourcis déjà enregistrés seraient interceptés par Carbon
+        HotKeyCenter.shared.unregisterAll()
+        recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if Int(event.keyCode) == kVK_Escape {
+                stop()
+                return nil
+            }
+            let modifiers = KeyCombo.carbonModifiers(from: event.modifierFlags)
+            if modifiers & UInt32(cmdKey | controlKey | optionKey) == 0 {
+                NSSound.beep() // au moins ⌘, ⌃ ou ⌥
+                return nil
+            }
+            let combo = KeyCombo(keyCode: UInt32(event.keyCode), modifiers: modifiers)
+            if Sibling.registeredCombos.contains(combo) {
+                NSSound.beep()
+                stop()
+                warning = "Déjà utilisé par \(Sibling.name)"
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { warning = nil }
+                return nil
+            }
+            store.setCombo(combo, for: action)
+            stop()
+            return nil
+        }
+    }
+
+    private func stop() {
+        if let monitor = monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        if recording {
+            recording = false
+            NotificationCenter.default.post(name: ShortcutStore.didChange, object: nil)
         }
     }
 }

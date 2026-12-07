@@ -41,7 +41,7 @@ Lucarne vit dans la barre des menus (icône d'écran large) et n'a pas d'icône 
 
 **Autorisations** (Réglages Système → Confidentialité et sécurité) :
 - **Enregistrement de l'écran** : obligatoire pour recopier la zone. Après l'avoir activée, quitte et relance Lucarne.
-- **Accessibilité** : facultative, seulement pour `⌃⌥P` (placer la fenêtre active dans la zone).
+- **Accessibilité** : facultative, seulement pour `⌃⌥⌘P` (placer la fenêtre active dans la zone).
 
 L'app est signée « ad hoc » : chaque recompilation change sa signature, donc `--install` réinitialise ces autorisations et il faut les réactiver une fois.
 
@@ -49,12 +49,18 @@ L'app est signée « ad hoc » : chaque recompilation change sa signature, donc 
 
 | Étape | Comment |
 |---|---|
-| Démarrer / arrêter le partage de la zone | `⌃⌥S` ou menu de Lucarne |
+| Démarrer / arrêter le partage de la zone | `⌃⌥⌘S` ou menu de Lucarne |
 | Présenter dans Meet | Présenter maintenant → **Une fenêtre** → « Lucarne – Zone partagée » |
-| Mettre une fenêtre dans la zone | la glisser, ou `⌃⌥P` pour la caler exactement sur la zone |
+| Mettre une fenêtre dans la zone | la glisser, ou `⌃⌥⌘P` pour la caler exactement sur la zone |
 | Déplacer ou redimensionner la zone | maintenir `⌥⌘` et glisser la zone, ses bords ou ses coins |
 
 Pendant le partage, l'icône de Lucarne devient rouge.
+
+Les raccourcis se changent dans Réglages et aide → Raccourcis.
+
+### Avec Corral
+
+Lucarne et Corral se partagent le clavier sans se gêner : Corral utilise `⌃⌥` + lettre ou flèche, Lucarne `⌃⌥⌘S` et `⌃⌥⌘P`. Chaque app publie ses raccourcis et lit ceux de l'autre : un raccourci déjà pris par Corral est refusé, et un avertissement apparaît si les deux apps utilisent les mêmes touches maintenues (réglages → Souris), avec un bouton pour corriger.
 
 ## Régler la zone
 
@@ -78,9 +84,11 @@ Sources/Lucarne/
 ├── ShareController.swift  capture ScreenCaptureKit, fenêtre miroir, cadre rouge
 ├── ZoneEditor.swift       éditeur plein écran de la zone
 ├── ZoneHandles.swift      poignées de la zone (touches maintenues + souris)
+├── Shortcuts.swift        raccourcis modifiables
+├── Sibling.swift          coopération avec Corral (raccourcis, touches maintenues)
 ├── SettingsView.swift     fenêtre « Réglages et aide » (SwiftUI)
 ├── Overlay.swift          fenêtres de superposition, barre d'aide, boîtes de dialogue
-├── Accessibility.swift    déplacement de la fenêtre active (⌃⌥P)
+├── Accessibility.swift    déplacement de la fenêtre active (⌃⌥⌘P)
 ├── HotKeys.swift          raccourcis globaux (Carbon)
 └── Geometry.swift         conversions de coordonnées
 ```
@@ -113,7 +121,7 @@ Lucarne fonctionne entièrement sur ton Mac :
 - aucune donnée n'est collectée ni transmise, à qui que ce soit, auteur compris ; aucune connexion réseau, aucune télémétrie, aucun compte ;
 - les réglages (position de la zone, options) restent dans les préférences macOS.
 
-Autorisations utilisées : « Enregistrement de l'écran » pour recopier la zone, « Accessibilité » uniquement pour `⌃⌥P`.
+Autorisations utilisées : « Enregistrement de l'écran » pour recopier la zone, « Accessibilité » uniquement pour `⌃⌥⌘P`.
 
 ## Crédits
 

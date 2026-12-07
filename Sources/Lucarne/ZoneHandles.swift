@@ -37,7 +37,7 @@ final class ZoneHandleController {
         if held {
             if heldSince == nil { heldSince = Date() }
             // Petit délai : un raccourci clavier rapide (⌥⌘H…) ne fait pas clignoter la zone
-            if panel == nil, let since = heldSince, Date().timeIntervalSince(since) > 0.15 {
+            if panel == nil, let since = heldSince, Date().timeIntervalSince(since) > 0.2 {
                 show()
             }
         } else {

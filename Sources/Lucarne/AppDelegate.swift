@@ -49,9 +49,6 @@ enum Icons {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    static let toggleCombo = KeyCombo(kVK_ANSI_S, KeyCombo.ctrlOpt)
-    static let placeCombo = KeyCombo(kVK_ANSI_P, KeyCombo.ctrlOpt)
-
     private var statusItem: NSStatusItem!
     private let settingsWindow = SettingsWindowController()
     private let zoneHandles = ZoneHandleController()
@@ -71,9 +68,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         statusItem.menu = menu
 
-        let hotKeys = HotKeyCenter.shared
-        hotKeys.register(AppDelegate.toggleCombo) { ShareController.shared.toggle() }
-        hotKeys.register(AppDelegate.placeCombo) { ShareController.shared.placeFocusedWindow() }
+        registerHotKeys()
+        NotificationCenter.default.addObserver(self, selector: #selector(hotKeysChanged),
+                                               name: ShortcutStore.didChange, object: nil)
 
         NotificationCenter.default.addObserver(self, selector: #selector(sharingChanged),
                                                name: ShareZone.sharingDidChange, object: nil)
@@ -103,6 +100,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = main
     }
 
+    // MARK: Raccourcis
+
+    @objc private func hotKeysChanged() {
+        registerHotKeys()
+    }
+
+    private func registerHotKeys() {
+        let center = HotKeyCenter.shared
+        center.unregisterAll()
+        var registered: [KeyCombo] = []
+        var unavailable = Set<String>()
+        for action in LucarneAction.allCases {
+            guard let combo = ShortcutStore.shared.combo(for: action) else { continue }
+            let ok = center.register(combo) { action.perform() }
+            if ok { registered.append(combo) } else { unavailable.insert(action.rawValue) }
+        }
+        // Raccourcis refusés par macOS (déjà pris par une autre app) : signalés dans les réglages
+        ShortcutStore.shared.unavailable = unavailable
+        Sibling.publish(registered: registered)
+    }
+
     /// Icône rouge pendant le partage
     @objc private func sharingChanged() {
         statusItem.button?.contentTintColor = ShareZone.shared.isSharing ? .systemRed : nil
@@ -130,14 +148,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                      image: Icons.symbol(sharing ? "stop.circle" : "record.circle")) {
             ShareController.shared.toggle()
         }
-        setKeyEquivalent(AppDelegate.toggleCombo, on: toggle)
+        setKeyEquivalent(ShortcutStore.shared.combo(for: .toggleShare), on: toggle)
         menu.addItem(toggle)
 
         let place = ClosureMenuItem("Placer la fenêtre active dans la zone",
                                     image: Icons.symbol("arrow.down.right.and.arrow.up.left")) {
             ShareController.shared.placeFocusedWindow()
         }
-        setKeyEquivalent(AppDelegate.placeCombo, on: place)
+        setKeyEquivalent(ShortcutStore.shared.combo(for: .placeWindow), on: place)
         menu.addItem(place)
         menu.addItem(.separator())
 
@@ -180,8 +198,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(quit)
     }
 
-    private func setKeyEquivalent(_ combo: KeyCombo, on item: NSMenuItem) {
-        guard let key = KeyNames.menuEquivalent(for: combo.keyCode) else { return }
+    private func setKeyEquivalent(_ combo: KeyCombo?, on item: NSMenuItem) {
+        guard let combo = combo, let key = KeyNames.menuEquivalent(for: combo.keyCode) else { return }
         item.keyEquivalent = key
         item.keyEquivalentModifierMask = combo.cocoaFlags
     }
